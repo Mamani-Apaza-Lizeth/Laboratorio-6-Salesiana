@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Inventario de Material de Escritorio</title>
+    <script src="https://cdn.jsdelivr.net/npm/vue@2/dist/vue.js"></script>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; background: #f5f7fa; }
+        .container { max-width: 1000px; margin: auto; }
+        .filtros {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        .filtros input, .filtros select {
+            margin: 5px;
+            padding: 10px;
+            width: 180px;
+        }
+        button {
+            padding: 10px 20px;
+            background: #2c3e50;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+        button:hover { background: #34495e; }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background: white;
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 10px;
+            text-align: left;
+        }
+        th {
+            background: #2c3e50;
+            color: white;
+        }
+        .error { color: red; margin-top: 10px; }
+        .loading { color: #2980b9; font-weight: bold; }
+    </style>
+</head>
+<body>
+    {% raw %}
+<div id="app" class="container">
+    <h1>📚 Inventario de Material de Escritorio</h1>
+
+    <div class="filtros">
+        <h3>Búsqueda avanzada</h3>
+
+        <input type="text" v-model="filtros.nombre" placeholder="Nombre">
+        <input type="text" v-model="filtros.marca" placeholder="Marca">
+        <input type="number" v-model="filtros.precio_min" placeholder="Precio mínimo">
+        <input type="number" v-model="filtros.precio_max" placeholder="Precio máximo">
+        <input type="number" v-model="filtros.unidades_min" placeholder="Unidades mínimas">
+
+        <select v-model="filtros.sort_by">
+            <option value="nombre">Nombre</option>
+            <option value="marca">Marca</option>
+            <option value="precio">Precio</option>
+            <option value="unidades">Unidades</option>
+        </select>
+
+        <select v-model="filtros.order">
+            <option value="asc">Ascendente</option>
+            <option value="desc">Descendente</option>
+        </select>
+        <button @click="buscarProductos">🔍 Buscar</button>
+    </div>
+
+    <div v-if="cargando" class="loading">Cargando productos...</div>
+    <div v-if="error" class="error">{{ error }}</div>
+
+    <div v-if="resultados.length > 0">
+        <p><strong>{{ cantidad }} producto(s) encontrado(s)</strong></p>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Nombre</th>
+                    <th>Marca</th>
+                    <th>Precio (Bs)</th>
+                    <th>Unidades</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr v-for="prod in resultados" :key="prod.id">
+                    <td>{{ prod.id }}</td>
+                    <td>{{ prod.nombre }}</td>
+                    <td>{{ prod.marca }}</td>
+                    <td>{{ prod.precio.toFixed(2) }}</td>
+                    <td>{{ prod.unidades }}</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <div v-else-if="!cargando && buscado">
+        <p>No se encontraron productos con esos criterios.</p>
+    </div>
+</div>
+
+<script>
+new Vue({
+    el: '#app',
+    data: {
+        filtros: {
+            nombre: '',
+            marca: '',
+            precio_min: '',
+            precio_max: '',
+            unidades_min: '',
+            sort_by: 'nombre',
+            order: 'asc'
+        },
+        resultados: [],
+        cantidad: 0,
+        cargando: false,
+        error: null,
+        buscado: false
+    },
+    methods: {
+        buscarProductos() {
+            this.cargando = true;
+            this.error = null;
+            this.buscado = true;
+
+            const params = new URLSearchParams();
+
+            for (const key in this.filtros) {
+                if (this.filtros[key] !== '') {
+                    params.append(key, this.filtros[key]);
+                }
+            }
+            fetch(`/api/productos?${params.toString()}`)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.error) {
+                        this.error = data.error;
+                        this.resultados = [];
+                        this.cantidad = 0;
+                    } else {
+                        this.resultados = data.productos;
+                        this.cantidad = data.cantidad;
+                    }
+                })
+                .catch(() => {
+                    this.error = 'Error de conexión con el servidor.';
+                })
+                .finally(() => {
+                    this.cargando = false;
+                });
+        }
+    },
+    mounted() {
+        this.buscarProductos();
+    }
+});
+</script>
+{% endraw %}
+</body>
+</html>
